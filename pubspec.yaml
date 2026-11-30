@@ -1,0 +1,31 @@
+name: mineclash
+description: MineClash çekirdek oyun motoru ve animasyonlu oyun tahtası.
+version: 0.1.1+2
+publish_to: none
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  audioplayers: ^6.6.0
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  http: ^1.6.0
+  google_mobile_ads: ^9.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  test: ^1.25.8
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/home/stage.jpg
+    - assets/places/
+  shaders:
+    - shaders/monument.frag

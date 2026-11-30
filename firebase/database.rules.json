@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "duels": {
+      "$code": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}

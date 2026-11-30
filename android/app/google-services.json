@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "869321121567",
+    "project_id": "mineclash-79f3b",
+    "storage_bucket": "mineclash-79f3b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:869321121567:android:e67533444287d80da65a2a",
+        "android_client_info": {
+          "package_name": "com.mineclash.mineclash"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB2HpU9FbYCpZmgC7aYzQCLcbtJyoprPKg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
