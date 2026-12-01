@@ -1,6 +1,6 @@
 name: mineclash
 description: MineClash çekirdek oyun motoru ve animasyonlu oyun tahtası.
-version: 0.1.1+2
+version: 0.1.2+3
 publish_to: none
 
 environment:
@@ -21,11 +21,30 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
   test: ^1.25.8
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
   assets:
     - assets/home/stage.jpg
     - assets/places/
+    - assets/branding/
   shaders:
     - shaders/monument.frag
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  web:
+    generate: true
+    image_path: assets/branding/app_icon.png
+    background_color: "#12343A"
+    theme_color: "#E2B15A"
+  windows:
+    generate: true
+    image_path: assets/branding/app_icon.png
+    icon_size: 256
+  image_path: assets/branding/app_icon.png
+  adaptive_icon_background: "#12343A"
+  adaptive_icon_foreground: assets/branding/app_icon_foreground.png
+  remove_alpha_ios: true
