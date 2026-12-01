@@ -19,12 +19,17 @@ flutter build appbundle --release
 
 Kaynak: [`privacy.html`](privacy.html)
 
-GitHub Pages (önerilen):
+Play Console’a yapıştırın (çalışan URL):
 
-1. Repo Settings → Pages → Source: Deploy from branch `main` / folder `/docs`
-2. URL: `https://ematak.github.io/MineClash/privacy.html`
+- `https://ematak.github.io/MineClash/privacy.html` (GitHub Pages `/docs`)
+- Yedek: `https://cdn.jsdelivr.net/gh/ematak/MineClash@main/docs/privacy.html`
 
-Play Console’a bu URL’yi yapıştırın.
+## AAB dosyası
+
+- `build/app/outputs/bundle/release/app-release.aab`
+- Masaüstü kopyası: `MineClash-0.1.2.aab`
+- Sürüm: `0.1.2` (versionCode `3`)
+- Paket: `com.mineclash.mineclash`
 
 ## Dahili test checklist
 
@@ -38,7 +43,11 @@ Play Console’a bu URL’yi yapıştırın.
 8. Testing → Internal testing → Create release → upload AAB → add testers → Start rollout
 9. Telefonda eski sideload APK’yı silin; Play test linkiyle kurun
 
-## Üretim (test OK sonrası)
+## Üretim (dahili test OK sonrası)
 
-1. Production → promote / new release with AAB
-2. AdMob → app → Add store → Play listing → start app readiness review
+1. Play Console → **Production** → Create release (veya internal release’i promote et)
+2. Aynı veya yeni AAB; countries seç; Review → Start rollout to Production
+3. İnceleme (genelde birkaç saat–birkaç gün)
+4. **AdMob** → Uygulamalar → MineClash → **Mağaza ekle** → Google Play
+5. App readiness “Ready” olana kadar reklam doluluğu sınırlı kalabilir
+6. Keystore yedeğini saklamaya devam edin (`android/signing-backup/`)

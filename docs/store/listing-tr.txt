@@ -1,0 +1,24 @@
+Başlık (max 30):
+MineClash
+
+Kısa açıklama (max 80):
+Türkiye rotalı mayın tarlası. Füze, reklamla devam, düello.
+
+Tam açıklama:
+MineClash, klasik mayın tarlasını Türkiye’nin semtleri ve Kapadokya rotalarıyla birleştiren bir bulmaca oyunudur.
+
+• Bölüm haritası ve yıldızlı ilerleme
+• Füze ve özelliklerle strateji
+• Mayına basınca reklam izleyerek devam
+• Mağazadan altın / özellik
+• İsteğe bağlı çevrimiçi düello
+
+Ücretsizdir; reklam içerir (Google AdMob).
+
+Kategori: Oyun > Bulmaca
+İletişim / gizlilik:
+https://cdn.jsdelivr.net/gh/ematak/MineClash@main/docs/privacy.html
+(veya https://ematak.github.io/MineClash/privacy.html)
+
+Paket adı: com.mineclash.mineclash
+AAB: Desktop\MineClash-0.1.2.aab
