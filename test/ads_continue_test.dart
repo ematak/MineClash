@@ -1,16 +1,102 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mineclash/ads/ads.dart';
+import 'package:mineclash/ads/ads_ids.dart';
 import 'package:mineclash/ads/fake_ads_service.dart';
 import 'package:mineclash/mineclash.dart';
 import 'package:mineclash/ui/campaign_progress.dart';
 import 'package:mineclash/ui/game_screen.dart';
+import 'package:mineclash/ui/shop_screen.dart';
 
 void main() {
   test('çift bölümde interstitial, tekte yok', () {
     expect(Ads.shouldOfferLevelInterstitial(1), isFalse);
     expect(Ads.shouldOfferLevelInterstitial(2), isTrue);
     expect(Ads.shouldOfferLevelInterstitial(10), isTrue);
+  });
+
+  test('Android ve iOS production / test kimlikleri doğru', () {
+    expect(
+      AdsIds.androidAppId,
+      'ca-app-pub-6425907894199062~6624370556',
+    );
+    expect(
+      AdsIds.iosAppId,
+      'ca-app-pub-6425907894199062~3579404814',
+    );
+    expect(
+      AdsIds.androidInterstitialFor(release: true),
+      'ca-app-pub-6425907894199062/3483201895',
+    );
+    expect(
+      AdsIds.androidRewardedFor(release: true),
+      'ca-app-pub-6425907894199062/7042126772',
+    );
+    expect(
+      AdsIds.iosInterstitialFor(release: true),
+      'ca-app-pub-6425907894199062/1148682595',
+    );
+    expect(
+      AdsIds.iosRewardedFor(release: true),
+      'ca-app-pub-6425907894199062/6053972022',
+    );
+    expect(
+      AdsIds.androidInterstitialFor(release: false),
+      AdsIds.androidInterstitialTest,
+    );
+    expect(
+      AdsIds.androidRewardedFor(release: false),
+      AdsIds.androidRewardedTest,
+    );
+    expect(
+      AdsIds.iosInterstitialFor(release: false),
+      AdsIds.iosInterstitialTest,
+    );
+    expect(
+      AdsIds.iosRewardedFor(release: false),
+      AdsIds.iosRewardedTest,
+    );
+  });
+
+  test('interstitial false olsa bile fail-soft true değil', () async {
+    final ads = FakeAdsService()..interstitialResult = false;
+    expect(await ads.showInterstitial(), isFalse);
+    expect(ads.interstitialCalls, 1);
+  });
+
+  test('ödül false ise mağaza altın eklemez', () async {
+    final ads = FakeAdsService()..rewardedResult = false;
+    final progress = CampaignProgress(gold: 10);
+    final ok = await ads.showRewardedTimes(1);
+    expect(ok, isFalse);
+    expect(ads.rewardedCalls, 1);
+    // ShopScreen yalnızca ok==true iken buyGold çağırır.
+    if (ok) progress.buyGold(50);
+    expect(progress.gold, 10);
+  });
+
+  testWidgets('ödül callback yoksa mağaza altın vermez', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ads = FakeAdsService()..rewardedResult = false;
+    final progress = CampaignProgress(gold: 10);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ShopScreen(progress: progress, ads: ads),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('shop-buy-gold-ads-1')));
+    await tester.pumpAndSettle();
+
+    expect(ads.rewardedCalls, greaterThan(0));
+    expect(progress.gold, 10);
+    expect(find.textContaining('Reklam tamamlanmadı'), findsOneWidget);
   });
 
   test('mayına bastıktan sonra revive kraterle devam eder', () {

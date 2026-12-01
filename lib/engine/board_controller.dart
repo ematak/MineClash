@@ -412,7 +412,9 @@ class BoardController {
   }
 
   /// Bayrak koyar veya kaldırır. İlk bayrak da oyun saatini başlatır.
-  MoveResult toggleFlag(int row, int col) {
+  ///
+  /// [loseOnWrong] açıksa (düello) mayın olmayan kareye bayrak koyunca yanarsın.
+  MoveResult toggleFlag(int row, int col, {bool loseOnWrong = false}) {
     if (isOver || pendingDefuse != null) return MoveResult.ignored;
     final cell = cellAt(row, col);
     if (cell == null || !cell.isPlayable || cell.isRevealed) {
@@ -420,6 +422,13 @@ class BoardController {
     }
 
     _startClock();
+    final placing = !cell.isFlagged;
+    if (placing && loseOnWrong && _minesReady && !cell.isMine) {
+      _noteClick(row, col);
+      _explode(cell);
+      _lossReason = LossReason.wrongFlag;
+      return MoveResult.lostMine;
+    }
     cell.isFlagged = !cell.isFlagged;
     _flagCount += cell.isFlagged ? 1 : -1;
     return MoveResult.updated;

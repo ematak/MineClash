@@ -11,4 +11,4 @@ enum MoveResult {
 }
 
 /// Yenilginin nedeni. Oyun sürerken `null`.
-enum LossReason { mine, time }
+enum LossReason { mine, time, wrongFlag }

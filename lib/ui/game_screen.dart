@@ -212,9 +212,15 @@ class _GameScreenState extends State<GameScreen> {
     final cleared = _game.config.levelNumber;
     if (Ads.shouldOfferLevelInterstitial(cleared)) {
       setState(() => _adBusy = true);
-      await _ads.showInterstitial();
+      try {
+        // Yüklenemezse false döner; bölüm yine de ilerler.
+        await _ads.showInterstitial();
+      } catch (_) {
+        // Reklam hatası oyunu kilitlemesin.
+      } finally {
+        if (mounted) setState(() => _adBusy = false);
+      }
       if (!mounted) return;
-      setState(() => _adBusy = false);
     }
     setState(() {
       _level++;
@@ -1511,7 +1517,9 @@ class _ResultCard extends StatelessWidget {
         ? 'Temizlendi'
         : reason == LossReason.time
             ? 'Süre doldu'
-            : 'Mayına basıldı';
+            : reason == LossReason.wrongFlag
+                ? 'Yanlış bayrak'
+                : 'Mayına basıldı';
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(

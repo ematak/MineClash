@@ -53,6 +53,9 @@ class _DuelScreenState extends State<DuelScreen> {
       if (result == MoveResult.ignored) continue;
       if (move.action == 'flag') {
         GameCue.shared.flagPlaced();
+        if (result == MoveResult.lostMine) {
+          GameCue.shared.cellRevealed();
+        }
       } else if (result == MoveResult.updated ||
           result == MoveResult.lostMine) {
         GameCue.shared.cellRevealed();
@@ -121,7 +124,7 @@ class _DuelScreenState extends State<DuelScreen> {
     final points = '$you–$rival';
     final loser = _play.loserId;
     if (loser == widget.match.playerId) {
-      return '${verdictTitle(DuelVerdict.lost)} · $points';
+      return '${verdictTitle(DuelVerdict.lost, reason: _play.board.lossReason)} · $points';
     }
     if (loser != null) return '${verdictTitle(DuelVerdict.won)} · $points';
     if (_play.board.isWon) return duelClearTitle(you, rival);
@@ -135,7 +138,8 @@ class _DuelScreenState extends State<DuelScreen> {
     return GameScreen(
       controller: _play.board,
       title: 'Düello',
-      caption: match.connectionError ?? 'Mayına basan kaybeder',
+      caption: match.connectionError ??
+          'Mayın veya yanlış bayrak yaktırır',
       banner: over
           ? null
           : _TurnCall(

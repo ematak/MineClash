@@ -62,6 +62,50 @@ void main() {
     expect(duelQuips, contains(shared.quip));
     expect(verdictTitle(DuelVerdict.won), 'Kazandın');
     expect(verdictTitle(DuelVerdict.lost), 'Mayına bastın');
+    expect(
+      verdictTitle(DuelVerdict.lost, reason: LossReason.wrongFlag),
+      'Yanlış bayrak',
+    );
+
+    await host.close();
+    await guest.close();
+  });
+
+  test('düelloda mayın olmayan kareye bayrak koyan yanar, rakip kazanır',
+      () async {
+    final hub = MemoryDuelHub();
+    final host = await DuelMatch.host(MemoryDuelBackend(hub: hub));
+    final guest = await DuelMatch.join(
+      MemoryDuelBackend(hub: hub),
+      host.setup.code.toLowerCase(),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final probe = _board(host);
+    final safe = probe.cells.firstWhere(
+      (cell) =>
+          !cell.isMine &&
+          (cell.row != host.setup.safeRow || cell.col != host.setup.safeCol),
+    );
+
+    host.sendAction('flag', safe.row, safe.col);
+    await Future<void>.delayed(Duration.zero);
+
+    final shared = DuelPlay(host.setup);
+    for (final move in host.moves) {
+      shared.take(move);
+    }
+    expect(shared.accepted, 1);
+    expect(shared.loserId, host.playerId);
+    expect(shared.board.lossReason, LossReason.wrongFlag);
+    expect(shared.board.isOver, isTrue);
+
+    // Doğru mayına bayrak hâlâ güvenli.
+    final solo = _board(host);
+    final mine = solo.cells.firstWhere((cell) => cell.isMine);
+    expect(solo.toggleFlag(mine.row, mine.col, loseOnWrong: true),
+        MoveResult.updated);
+    expect(solo.isOver, isFalse);
 
     await host.close();
     await guest.close();

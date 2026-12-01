@@ -197,10 +197,10 @@ class DuelSnapshot {
   }
 }
 
-/// Hamleyi ortak tahtaya yazar. Mayın patlarsa bu hamlenin sahibi kaybeder.
+/// Hamleyi ortak tahtaya yazar. Mayın veya yanlış bayrakta hamle sahibi kaybeder.
 MoveResult applyDuelMove(BoardController board, DuelMove move) {
   return switch (move.action) {
-    'flag' => board.toggleFlag(move.row, move.col),
+    'flag' => board.toggleFlag(move.row, move.col, loseOnWrong: true),
     'chord' => board.chord(move.row, move.col),
     _ => board.reveal(move.row, move.col),
   };
@@ -223,8 +223,10 @@ MoveResult applyDuelMove(BoardController board, DuelMove move) {
 
 String normalizeDuelCode(String code) => code.trim().toUpperCase();
 
-String verdictTitle(DuelVerdict verdict) {
-  return verdict == DuelVerdict.won ? 'Kazandın' : 'Mayına bastın';
+String verdictTitle(DuelVerdict verdict, {LossReason? reason}) {
+  if (verdict == DuelVerdict.won) return 'Kazandın';
+  if (reason == LossReason.wrongFlag) return 'Yanlış bayrak';
+  return 'Mayına bastın';
 }
 
 int _asInt(Object? value) {

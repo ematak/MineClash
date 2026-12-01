@@ -87,7 +87,9 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
       _missileSeen = strike;
       _waveOrigin = strike;
     }
-    if (_game.lossReason == LossReason.mine && _shakeUntil == null) {
+    if ((_game.lossReason == LossReason.mine ||
+            _game.lossReason == LossReason.wrongFlag) &&
+        _shakeUntil == null) {
       _shakeUntil = _now + BoardMotion.shake;
     }
     if (widget.flagMode != oldWidget.flagMode) {
@@ -346,7 +348,8 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
     if (result == MoveResult.updated || result == MoveResult.lostMine) {
       GameCue.shared.cellRevealed();
     }
-    if (_game.lossReason == LossReason.mine) {
+    if (_game.lossReason == LossReason.mine ||
+        _game.lossReason == LossReason.wrongFlag) {
       _shakeUntil = _now + BoardMotion.shake;
     }
     _syncReveals(_now);
@@ -458,7 +461,9 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
                                 label: _label(row, col),
                                 mine: _game.cellAt(row, col)!.isMine &&
                                     _game.cellAt(row, col)!.isRevealed,
-                                hitMine: _game.lossReason == LossReason.mine &&
+                                hitMine: (_game.lossReason == LossReason.mine ||
+                                        _game.lossReason ==
+                                            LossReason.wrongFlag) &&
                                     _waveOrigin == (row, col),
                                 busted: _game.cellAt(row, col)!.isBusted,
                                 scouted: widget.scoutCells.contains((row, col)),
