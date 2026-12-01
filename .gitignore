@@ -47,6 +47,9 @@ app.*.map.json
 # Local scratch
 gemini-code-*.txt
 
+# Firebase Hosting local cache
+.firebase/
+
 # Play Store signing secrets (NEVER commit)
 **/key.properties
 **/*.jks
