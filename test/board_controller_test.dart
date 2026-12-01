@@ -40,7 +40,7 @@ void main() {
     );
   });
 
-  test('mayına basmak bölümü bitirir ve diğer mayınları açar', () {
+  test('mayına basmak bölümü bitirir ama diğer mayınları açmaz', () {
     final board = BoardController(config: generator.generate(1), seed: 4);
     board.reveal(0, 0);
 
@@ -48,8 +48,11 @@ void main() {
     expect(board.reveal(mine.row, mine.col), MoveResult.lostMine);
     expect(board.lossReason, LossReason.mine);
     expect(board.isOver, isTrue);
+    expect(mine.isRevealed, isTrue);
     expect(
-      board.cells.where((cell) => cell.isMine).every((cell) => cell.isRevealed),
+      board.cells
+          .where((cell) => cell.isMine && !identical(cell, mine))
+          .every((cell) => !cell.isRevealed),
       isTrue,
     );
     expect(board.revealedLabel(mine.row, mine.col), '*');

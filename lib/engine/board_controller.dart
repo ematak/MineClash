@@ -594,15 +594,14 @@ class BoardController {
   }
 
   void _explode(CellModel hit) {
+    // Yalnızca vurulan kare açılır; diğer mayınlar gizli kalır
+    // (reklamla devam haritayı sızdırmasın).
     hit.isRevealed = true;
-    for (final cell in cells) {
-      if (cell.isMine) cell.isRevealed = true;
-    }
     _won = false;
     _lossReason = LossReason.mine;
   }
 
-  /// Mayına bastıktan sonra reklamla devam. Vurulan mayın krater olur.
+  /// Mayına bastıktan sonra reklamla devam. Vurulan kare hiç açılmamış gibi kapanır.
   bool reviveFromMine() {
     if (_lossReason != LossReason.mine) return false;
     final row = _lastRow;
@@ -611,16 +610,9 @@ class BoardController {
     final hit = cellAt(row, col);
     if (hit == null || !hit.isMine) return false;
 
-    for (final cell in cells) {
-      if (!cell.isMine || identical(cell, hit) || cell.isBusted) continue;
-      cell.isRevealed = false;
-    }
-    if (!hit.isBusted) {
-      hit.isBusted = true;
-      _bustedCount++;
-    }
-    hit.isRevealed = true;
+    hit.isRevealed = false;
     hit.isFlagged = false;
+    hit.isBusted = false;
     _lossReason = null;
     _won = false;
     if (_revealedSafe >= totalSafeCount) _won = true;

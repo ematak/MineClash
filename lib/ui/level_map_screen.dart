@@ -57,7 +57,9 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
         builder: (context) => GameScreen(
           levelNumber: level,
           onToggleTheme: widget.onToggleTheme,
-          onCleared: widget.progress.recordWin,
+          onCleared: (level, stars, {clearTime = Duration.zero}) {
+            widget.progress.recordWin(level, stars, clearTime: clearTime);
+          },
         ),
       ),
     );

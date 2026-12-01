@@ -35,6 +35,10 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
     super.dispose();
   }
 
+  Future<void> _quick() async {
+    await _run(() => DuelMatch.quick(widget.backend));
+  }
+
   Future<void> _host() async {
     await _run(() => DuelMatch.host(widget.backend));
   }
@@ -158,6 +162,12 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 22),
                     child: Column(
                       children: [
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2.6),
+                        ),
+                        const SizedBox(height: 14),
                         Text(
                           match.setup.code,
                           key: const ValueKey('duel-code'),
@@ -170,7 +180,8 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Bu kodu rakibine ver.',
+                          'Rakip aranıyor · istersen bu kodu paylaş.',
+                          textAlign: TextAlign.center,
                           style: TextStyle(color: muted, fontSize: 13),
                         ),
                       ],
@@ -181,11 +192,32 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                 SizedBox(
                   height: 56,
                   child: FilledButton.icon(
-                    key: const ValueKey('duel-host'),
-                    onPressed: _busy ? null : _host,
+                    key: const ValueKey('duel-quick'),
+                    onPressed: _busy ? null : _quick,
                     style: FilledButton.styleFrom(
                       backgroundColor: accent,
                       foregroundColor: const Color(0xFF081018),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: const Icon(Icons.bolt_rounded),
+                    label: const Text(
+                      'Hemen oyna',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('duel-host'),
+                    onPressed: _busy ? null : _host,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ink,
+                      side: BorderSide(color: ink.withValues(alpha: 0.35)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -209,7 +241,7 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                     letterSpacing: 2,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Oda kodu',
+                    labelText: 'Oda kodu ile katıl',
                     labelStyle: const TextStyle(color: muted),
                     filled: true,
                     fillColor: const Color(0xE6172029),

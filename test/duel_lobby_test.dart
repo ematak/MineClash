@@ -9,6 +9,28 @@ import 'package:mineclash/ui/duel_screen.dart';
 import 'package:mineclash/ui/level_map_screen.dart';
 
 void main() {
+  testWidgets('hemen oyna iki oyuncuyu aynı odaya bağlar', (tester) async {
+    final hub = MemoryDuelHub();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DuelLobbyScreen(backend: MemoryDuelBackend(hub: hub)),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('duel-quick')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Rakip bekleniyor'), findsOneWidget);
+
+    final guest = await DuelMatch.quick(MemoryDuelBackend(hub: hub));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(guest.isLive, isTrue);
+    expect(find.byType(DuelScreen), findsOneWidget);
+  });
+
   testWidgets('haritadan oda kurulur ve kod görünür', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -47,7 +69,6 @@ void main() {
     await tester.pump();
 
     expect(find.text('Düello'), findsOneWidget);
-    expect(find.text('Mayına basan kaybeder'), findsOneWidget);
     expect(find.text('Sıra sende'), findsOneWidget);
     expect(find.text('Sen 0'), findsOneWidget);
     expect(find.text('Rakip 0'), findsOneWidget);

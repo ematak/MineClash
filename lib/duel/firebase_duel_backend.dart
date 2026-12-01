@@ -57,6 +57,25 @@ class FirebaseDuelBackend implements DuelBackend {
   }
 
   @override
+  Future<DuelSetup> quickMatch() async {
+    final me = await ensurePlayer();
+    final queued = await _readQueue();
+    if (queued != null && queued.isNotEmpty) {
+      try {
+        return await joinRoom(queued);
+      } on DuelException {
+        await _clearQueueIf(queued);
+      }
+    }
+    final setup = await createRoom();
+    await _write('/matchmaking/open', {
+      'code': setup.code,
+      'hostId': me,
+    });
+    return setup;
+  }
+
+  @override
   Future<DuelSetup> joinRoom(String rawCode) async {
     final guestId = await ensurePlayer();
     final code = normalizeDuelCode(rawCode);
@@ -75,7 +94,25 @@ class FirebaseDuelBackend implements DuelBackend {
     );
     if (response.statusCode == 412) throw DuelException('Oda dolu.');
     _ensureOk(response);
+    await _clearQueueIf(code);
     return next;
+  }
+
+  Future<String?> _readQueue() async {
+    final response = await _send('GET', '/matchmaking/open', null);
+    _ensureOk(response);
+    if (response.body.isEmpty || response.body == 'null') return null;
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map) return null;
+    final code = decoded['code'];
+    return code is String ? normalizeDuelCode(code) : null;
+  }
+
+  Future<void> _clearQueueIf(String code) async {
+    final queued = await _readQueue();
+    if (queued == code) {
+      await _delete('/matchmaking/open');
+    }
   }
 
   @override

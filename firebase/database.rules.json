@@ -5,6 +5,24 @@
         ".read": true,
         ".write": true
       }
+    },
+    "matchmaking": {
+      ".read": true,
+      ".write": true
+    },
+    "leaderboards": {
+      "$level": {
+        ".read": true,
+        "$playerId": {
+          ".write": true
+        }
+      }
+    },
+    "players": {
+      ".read": true,
+      "$playerId": {
+        ".write": true
+      }
     }
   }
 }

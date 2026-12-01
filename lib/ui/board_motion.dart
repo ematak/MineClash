@@ -8,8 +8,9 @@ abstract final class BoardMotion {
   static const boardPadding = 12.0;
 
   static const revealStagger = Duration(milliseconds: 15);
-  static const revealDuration = Duration(milliseconds: 180);
-  static const revealStartScale = 0.85;
+  /// Kısa tut: uzun Opacity/Transform animasyonu kasıyor.
+  static const revealDuration = Duration(milliseconds: 90);
+  static const revealStartScale = 0.92;
 
   static const mineStagger = Duration(milliseconds: 30);
   static const shake = Duration(milliseconds: 200);

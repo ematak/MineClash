@@ -6,6 +6,9 @@ abstract class DuelBackend {
 
   Future<DuelSetup> createRoom();
 
+  /// Açık hızlı odaya katılır; yoksa yeni oda kurup sıraya yazar.
+  Future<DuelSetup> quickMatch();
+
   Future<DuelSetup> joinRoom(String code);
 
   Stream<DuelSnapshot> watch(String code);

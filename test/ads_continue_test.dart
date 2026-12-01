@@ -99,7 +99,7 @@ void main() {
     expect(find.textContaining('Reklam tamamlanmadı'), findsOneWidget);
   });
 
-  test('mayına bastıktan sonra revive kraterle devam eder', () {
+  test('mayına bastıktan sonra revive kareyi kapalı bırakır', () {
     CellModel cell(int row, int col, {bool mine = false}) {
       return CellModel(row: row, col: col, isMine: mine);
     }
@@ -125,11 +125,19 @@ void main() {
 
     expect(board.reveal(1, 1), MoveResult.lostMine);
     expect(board.isOver, isTrue);
+    expect(board.cellAt(1, 1)!.isRevealed, isTrue);
+    expect(
+      board.cells
+          .where((cell) => cell.isMine && (cell.row != 1 || cell.col != 1))
+          .every((cell) => !cell.isRevealed),
+      isTrue,
+    );
     expect(board.reviveFromMine(), isTrue);
     expect(board.isOver, isFalse);
-    expect(board.cellAt(1, 1)!.isBusted, isTrue);
-    expect(board.cellAt(1, 1)!.isRevealed, isTrue);
-    expect(board.remainingMines, 0);
+    expect(board.cellAt(1, 1)!.isBusted, isFalse);
+    expect(board.cellAt(1, 1)!.isRevealed, isFalse);
+    expect(board.cellAt(1, 1)!.isMine, isTrue);
+    expect(board.remainingMines, 1);
   });
 
   testWidgets('mayın sonrası reklamla devam eder', (tester) async {
@@ -176,7 +184,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cell-1-1')));
     await tester.pump();
 
-    expect(find.text('Mayına basıldı'), findsOneWidget);
+    expect(find.text('Mayına bastınız'), findsOneWidget);
     expect(find.byKey(const ValueKey('continue-ad')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('continue-ad')));
@@ -185,6 +193,6 @@ void main() {
 
     expect(ads.rewardedCalls, 1);
     expect(board.isOver, isFalse);
-    expect(find.text('Mayına basıldı'), findsNothing);
+    expect(find.text('Mayına bastınız'), findsNothing);
   });
 }

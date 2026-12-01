@@ -29,7 +29,7 @@ void main() {
     expect(find.byType(CellTile), findsNWidgets(49));
   });
 
-  testWidgets('açılış dalgası her halkada 15 ms gecikir', (tester) async {
+  testWidgets('açılan kareler tek karede görünür', (tester) async {
     await pumpGame(
       tester,
       controller: _ready(
@@ -40,12 +40,9 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('cell-4-4')));
-    await tester.pump(const Duration(milliseconds: 29));
+    await tester.pump();
 
     expect(find.byKey(const ValueKey('face-4-4')), findsOneWidget);
-    expect(find.byKey(const ValueKey('face-4-2')), findsNothing);
-
-    await tester.pump(const Duration(milliseconds: 2));
     expect(find.byKey(const ValueKey('face-4-2')), findsOneWidget);
   });
 
@@ -94,8 +91,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cell-0-0')));
     await tester.pump(const Duration(milliseconds: 200));
 
-    AnimatedOpacity digit() {
-      return tester.widget<AnimatedOpacity>(
+    Opacity digit() {
+      return tester.widget<Opacity>(
         find.byKey(const ValueKey('digit-0-0')),
       );
     }

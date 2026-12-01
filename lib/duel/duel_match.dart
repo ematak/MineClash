@@ -51,6 +51,18 @@ class DuelMatch extends ChangeNotifier {
     return match;
   }
 
+  static Future<DuelMatch> quick(DuelBackend backend) async {
+    final playerId = await backend.ensurePlayer();
+    final setup = await backend.quickMatch();
+    final match = DuelMatch._(
+      backend: backend,
+      playerId: playerId,
+      setup: setup,
+    );
+    match._listen();
+    return match;
+  }
+
   static Future<DuelMatch> join(DuelBackend backend, String code) async {
     final playerId = await backend.ensurePlayer();
     final setup = await backend.joinRoom(code);

@@ -16,6 +16,7 @@ import 'game_cue.dart';
 import 'mine_board.dart';
 import 'missile_overlay.dart';
 import 'place_scenes.dart';
+import 'player_profile.dart';
 
 /// Kampanya bölümünün oyun ekranı.
 class GameScreen extends StatefulWidget {
@@ -36,14 +37,18 @@ class GameScreen extends StatefulWidget {
     this.inputEnabled = true,
     this.ghostCell,
     this.progress,
+    this.profile,
     this.ads,
+    this.allowLevelAdvance = true,
+    this.clearGoldOverride,
   });
 
   final int levelNumber;
   final BoardController? controller;
   final int? seed;
   final VoidCallback? onToggleTheme;
-  final void Function(int level, int stars)? onCleared;
+  /// [clearTime] bölümü bitirme süresi (rekor için).
+  final void Function(int level, int stars, {Duration clearTime})? onCleared;
   final VoidCallback? onMove;
   final String? title;
   final String? caption;
@@ -54,7 +59,14 @@ class GameScreen extends StatefulWidget {
   final bool inputEnabled;
   final (int, int)? ghostCell;
   final CampaignProgress? progress;
+  final PlayerProfile? profile;
   final AdsService? ads;
+
+  /// false ise Sonraki + interstitial kapalı (günlük tur).
+  final bool allowLevelAdvance;
+
+  /// Verilirse temizleme altını kampanya yıldızına bakmadan bu değer olur.
+  final int? clearGoldOverride;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -63,6 +75,7 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   final TransformationController _view = TransformationController();
   final GlobalKey _anchor = GlobalKey();
+  final ValueNotifier<int> _hudTick = ValueNotifier(0);
   BoardController? _owned;
   late int _level;
   var _attempt = 0;
@@ -72,6 +85,7 @@ class _GameScreenState extends State<GameScreen> {
   var _reportedClear = false;
   var _perkChosen = true;
   var _goldEarned = 0;
+  String? _rankNote;
   (int, int)? _defuseAt;
   (int, int)? _flight;
   var _flightSpent = false;
@@ -106,6 +120,7 @@ class _GameScreenState extends State<GameScreen> {
     _fitted = false;
     _reportedClear = false;
     _goldEarned = 0;
+    _rankNote = null;
     _scoutGlow.clear();
     _defuseAt = null;
     _flight = null;
@@ -120,7 +135,13 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void dispose() {
     _view.dispose();
+    _hudTick.dispose();
     super.dispose();
+  }
+
+  void _bumpHud() {
+    if (!mounted) return;
+    _hudTick.value++;
   }
 
   BoardController _create(int level) {
@@ -141,6 +162,7 @@ class _GameScreenState extends State<GameScreen> {
       _fitted = false;
       _reportedClear = false;
       _goldEarned = 0;
+      _rankNote = null;
       _defuseAt = null;
       _flight = null;
       _flightSpent = false;
@@ -208,6 +230,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _next() async {
+    if (!widget.allowLevelAdvance) return;
     if (widget.controller != null || _adBusy) return;
     final cleared = _game.config.levelNumber;
     if (Ads.shouldOfferLevelInterstitial(cleared)) {
@@ -229,6 +252,7 @@ class _GameScreenState extends State<GameScreen> {
       _fitted = false;
       _reportedClear = false;
       _goldEarned = 0;
+      _rankNote = null;
       _defuseAt = null;
       _flight = null;
       _flightSpent = false;
@@ -336,10 +360,26 @@ class _GameScreenState extends State<GameScreen> {
     if (_reportedClear || !_game.isWon) return;
     _reportedClear = true;
     final level = _game.config.levelNumber;
-    final fresh =
-        widget.progress != null && widget.progress!.starsFor(level) == 0;
-    _goldEarned = fresh ? LevelRules.goldFor(level) : 0;
-    widget.onCleared?.call(level, _game.stars());
+    final overrideGold = widget.clearGoldOverride;
+    if (overrideGold != null) {
+      _goldEarned = overrideGold < 0 ? 0 : overrideGold;
+    } else {
+      final fresh =
+          widget.progress != null && widget.progress!.starsFor(level) == 0;
+      _goldEarned = fresh ? LevelRules.goldFor(level) : 0;
+    }
+    final profile = widget.profile;
+    if (profile != null) {
+      final place = profile.placeForClear(level, _game.elapsed);
+      _rankNote = levelRankMessage(place);
+    } else {
+      _rankNote = null;
+    }
+    widget.onCleared?.call(
+      level,
+      _game.stars(),
+      clearTime: _game.elapsed,
+    );
     GameCue.shared.levelCleared();
   }
 
@@ -395,11 +435,8 @@ class _GameScreenState extends State<GameScreen> {
 
   Widget _boardScreen(BuildContext context, BoardController game) {
     final palette = BoardPalette.of(context);
-    final clock = game.timeRemaining ?? game.elapsed;
     final timeAttack = game.config.hasMechanic(BossMechanic.timeAttack);
     final fog = game.config.hasMechanic(BossMechanic.fogOfWar);
-    final urgent =
-        game.timeRemaining != null && game.timeRemaining!.inSeconds <= 10;
     final boardKey = ValueKey(
       '${game.config.levelNumber}-$_attempt-${identityHashCode(game)}',
     );
@@ -424,9 +461,11 @@ class _GameScreenState extends State<GameScreen> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: scene == null
-                ? const _MineFieldGround()
-                : _PlaceBackdrop(asset: scene),
+            child: RepaintBoundary(
+              child: scene == null
+                  ? const _MineFieldGround()
+                  : _PlaceBackdrop(asset: scene),
+            ),
           ),
           SafeArea(
             child: Padding(
@@ -435,83 +474,96 @@ class _GameScreenState extends State<GameScreen> {
                 children: [
                   _GlassShelf(
                     palette: palette,
-                    child: Column(
-                      children: [
-                        _Header(
-                          palette: palette,
-                          title: followLevel && spot != null
-                              ? spot.district
-                              : widget.title ??
-                                  spot?.district ??
-                                  'Bölüm ${game.config.levelNumber}',
-                          caption: followLevel && spot != null
-                              ? '${spot.city} · ${spot.hint}'
-                              : widget.caption ?? _bossCaption(game.config),
-                          scene: null,
-                          sceneHeight: 0,
-                          onBack: Navigator.of(context).canPop()
-                              ? () => Navigator.of(context).pop()
-                              : null,
-                          onRestart:
-                              widget.controller == null ? _restart : null,
-                          onToggleTheme: widget.onToggleTheme,
-                          gold: widget.progress?.gold,
-                        ),
-                        const SizedBox(height: 2),
-                        _Stats(
-                          palette: palette,
-                          mines: game.remainingMines,
-                          clock: _clock(clock),
-                          urgent: urgent,
-                          showClock: !timeAttack,
-                          progress: game.clearProgress,
-                        ),
-                        if (widget.banner != null) ...[
-                          const SizedBox(height: 4),
-                          widget.banner!,
-                        ],
-                        if (timeAttack) ...[
-                          const SizedBox(height: 6),
-                          TimeAttackLayer(
-                            remaining: game.timeRemaining ??
-                                const Duration(
-                                  seconds: BossTuning.timeAttackStartSeconds,
+                    child: ListenableBuilder(
+                      listenable: _hudTick,
+                      builder: (context, _) {
+                        final live = _game;
+                        final liveClock =
+                            live.timeRemaining ?? live.elapsed;
+                        final liveUrgent = live.timeRemaining != null &&
+                            live.timeRemaining!.inSeconds <= 10;
+                        return Column(
+                          children: [
+                            _Header(
+                              palette: palette,
+                              title: followLevel && spot != null
+                                  ? spot.district
+                                  : widget.title ??
+                                      spot?.district ??
+                                      'Bölüm ${live.config.levelNumber}',
+                              caption: followLevel && spot != null
+                                  ? '${spot.city} · ${spot.hint}'
+                                  : widget.caption ??
+                                      _bossCaption(live.config),
+                              scene: null,
+                              sceneHeight: 0,
+                              onBack: Navigator.of(context).canPop()
+                                  ? () => Navigator.of(context).pop()
+                                  : null,
+                              onRestart: widget.controller == null
+                                  ? _restart
+                                  : null,
+                              onToggleTheme: widget.onToggleTheme,
+                              gold: widget.progress?.gold,
+                            ),
+                            const SizedBox(height: 2),
+                            _Stats(
+                              palette: palette,
+                              mines: live.remainingMines,
+                              clock: _clock(liveClock),
+                              urgent: liveUrgent,
+                              showClock: !timeAttack,
+                              progress: live.clearProgress,
+                            ),
+                            if (widget.banner != null) ...[
+                              const SizedBox(height: 4),
+                              widget.banner!,
+                            ],
+                            if (timeAttack) ...[
+                              const SizedBox(height: 6),
+                              TimeAttackLayer(
+                                remaining: live.timeRemaining ??
+                                    const Duration(
+                                      seconds:
+                                          BossTuning.timeAttackStartSeconds,
+                                    ),
+                                cellsUntilBonus: live.cellsUntilTimeBonus,
+                                urgent: liveUrgent,
+                              ),
+                            ],
+                            if (fog) ...[
+                              const SizedBox(height: 6),
+                              const FogLayer(),
+                            ],
+                            if (perkLabel != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                perkLabel,
+                                key: const ValueKey('perk-label'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: palette.ink,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                            cellsUntilBonus: game.cellsUntilTimeBonus,
-                            urgent: urgent,
-                          ),
-                        ],
-                        if (fog) ...[
-                          const SizedBox(height: 6),
-                          const FogLayer(),
-                        ],
-                        if (perkLabel != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            perkLabel,
-                            key: const ValueKey('perk-label'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: palette.ink,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                        if (game.combo > 0) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Kombo ×${game.combo}',
-                            key: const ValueKey('combo-count'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: palette.ink,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ],
+                              ),
+                            ],
+                            if (live.combo > 0) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Kombo ×${live.combo}',
+                                key: const ValueKey('combo-count'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: palette.ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                   Opacity(
@@ -558,9 +610,17 @@ class _GameScreenState extends State<GameScreen> {
                               onDefuse: game.offerDefuse ? _openDefuse : null,
                               onChanged: () {
                                 _reportClear();
+                                final scoutBefore = _scoutGlow.length;
                                 _harvestScout();
                                 widget.onMove?.call();
-                                if (mounted) setState(() {});
+                                if (!mounted) return;
+                                final scoutChanged =
+                                    _scoutGlow.length != scoutBefore;
+                                if (game.isOver || scoutChanged) {
+                                  setState(() {});
+                                } else {
+                                  _bumpHud();
+                                }
                               },
                             ),
                           ),
@@ -647,9 +707,12 @@ class _GameScreenState extends State<GameScreen> {
                       stars: game.stars(),
                       clock: _clock(game.elapsed),
                       goldEarned: _goldEarned,
+                      rankNote: game.isWon ? _rankNote : null,
                       busy: _adBusy,
                       onRestart: widget.controller == null ? _restart : null,
-                      onNext: widget.controller == null && game.isWon
+                      onNext: widget.allowLevelAdvance &&
+                              widget.controller == null &&
+                              game.isWon
                           ? _next
                           : null,
                       onContinue: widget.progress != null &&
@@ -795,6 +858,11 @@ class _PlaceBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final cache = (width * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(320, 720)
+        .toInt();
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -802,6 +870,9 @@ class _PlaceBackdrop extends StatelessWidget {
           asset,
           fit: BoxFit.cover,
           alignment: Alignment.center,
+          cacheWidth: cache,
+          filterQuality: FilterQuality.low,
+          gaplessPlayback: true,
           errorBuilder: (context, error, stackTrace) =>
               const _MineFieldGround(),
         ),
@@ -1456,6 +1527,7 @@ class _ResultPopup extends StatelessWidget {
     required this.onRestart,
     required this.onNext,
     required this.onContinue,
+    this.rankNote,
   });
 
   final BoardPalette palette;
@@ -1464,6 +1536,7 @@ class _ResultPopup extends StatelessWidget {
   final int stars;
   final String clock;
   final int goldEarned;
+  final String? rankNote;
   final bool busy;
   final VoidCallback? onRestart;
   final VoidCallback? onNext;
@@ -1478,6 +1551,7 @@ class _ResultPopup extends StatelessWidget {
       stars: stars,
       clock: clock,
       goldEarned: goldEarned,
+      rankNote: rankNote,
       busy: busy,
       onRestart: onRestart,
       onNext: onNext,
@@ -1498,6 +1572,7 @@ class _ResultCard extends StatelessWidget {
     required this.onRestart,
     required this.onNext,
     required this.onContinue,
+    this.rankNote,
   });
 
   final BoardPalette palette;
@@ -1506,6 +1581,7 @@ class _ResultCard extends StatelessWidget {
   final int stars;
   final String clock;
   final int goldEarned;
+  final String? rankNote;
   final bool busy;
   final VoidCallback? onRestart;
   final VoidCallback? onNext;
@@ -1519,7 +1595,7 @@ class _ResultCard extends StatelessWidget {
             ? 'Süre doldu'
             : reason == LossReason.wrongFlag
                 ? 'Yanlış bayrak'
-                : 'Mayına basıldı';
+                : 'Mayına bastınız';
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -1589,6 +1665,18 @@ class _ResultCard extends StatelessWidget {
                 ],
               ],
             ),
+            if (won && rankNote != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                rankNote!,
+                key: const ValueKey('level-rank-note'),
+                style: TextStyle(
+                  color: palette.ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             if (onContinue != null || onRestart != null || onNext != null) ...[
               const SizedBox(height: 10),
               if (onContinue != null) ...[

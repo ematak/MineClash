@@ -55,11 +55,6 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
   Duration _now = Duration.zero;
   Duration _lastTick = Duration.zero;
 
-  final Set<String> _tracked = {};
-  final Map<String, Duration> _started = {};
-  final Map<String, Duration> _delay = {};
-  var _introFinished = false;
-
   int? _pressRow;
   int? _pressCol;
   int? _touchRow;
@@ -78,6 +73,8 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
   final ValueNotifier<Duration> _playTime = ValueNotifier(Duration.zero);
 
   BoardController get _game => widget.controller;
+
+  bool get _clockNeeded => _shakeUntil != null && _now < _shakeUntil!;
 
   @override
   void didUpdateWidget(MineBoard oldWidget) {
@@ -99,7 +96,6 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
         _glow.reverse();
       }
     }
-    _syncReveals(_now);
   }
 
   @override
@@ -110,7 +106,6 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
       duration: const Duration(milliseconds: 280),
       value: widget.flagMode ? 1 : 0,
     );
-    _syncReveals(Duration.zero);
     _ticker = createTicker(_handleTick)..start();
   }
 
@@ -133,7 +128,10 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
     final beforeRemaining = _game.timeRemaining?.inSeconds;
     final beforeMines = _tracksMines ? _mineSignature() : null;
     final result = _game.tick(delta);
-    if (_playTime.value != _now) _playTime.value = _now;
+    // Sadece açılma/sarsıntı varken her kareyi uyandır — sürekli rebuild yok.
+    if (_clockNeeded && _playTime.value != _now) {
+      _playTime.value = _now;
+    }
     final shifted = beforeMines != null && beforeMines != _mineSignature();
     final secondChanged = _game.elapsed.inSeconds != beforeSecond ||
         _game.timeRemaining?.inSeconds != beforeRemaining;
@@ -156,27 +154,6 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
       if (cell.isMine) buffer.write('${cell.row}:${cell.col},');
     }
     return buffer.toString();
-  }
-
-  void _syncReveals(Duration now) {
-    final origin = _waveOrigin;
-    for (final cell in _game.cells) {
-      if (!cell.isRevealed) continue;
-      final key = _key(cell.row, cell.col);
-      if (_tracked.contains(key)) continue;
-      _tracked.add(key);
-      if (!_introFinished) continue;
-      final anchor = origin ?? (cell.row, cell.col);
-      final distance = math.max(
-        (cell.row - anchor.$1).abs(),
-        (cell.col - anchor.$2).abs(),
-      );
-      final step =
-          cell.isMine ? BoardMotion.mineStagger : BoardMotion.revealStagger;
-      _started[key] = now;
-      _delay[key] = step * distance;
-    }
-    _introFinished = true;
   }
 
   void _pointerDown(int row, int col, PointerDownEvent event) {
@@ -351,8 +328,8 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
     if (_game.lossReason == LossReason.mine ||
         _game.lossReason == LossReason.wrongFlag) {
       _shakeUntil = _now + BoardMotion.shake;
+      if (_playTime.value != _now) _playTime.value = _now;
     }
-    _syncReveals(_now);
     setState(() {});
     widget.onChanged();
   }
@@ -383,6 +360,10 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
     final fog = config.hasMechanic(BossMechanic.fogOfWar);
 
     const glow = Color(0xFFE25B2A);
+    final satisfied = <(int, int)>{};
+    for (final cell in _game.cells) {
+      if (_satisfied(cell)) satisfied.add((cell.row, cell.col));
+    }
     return AnimatedBuilder(
       animation: _glow,
       builder: (context, child) {
@@ -394,23 +375,19 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: Color.lerp(palette.ring, glow, t)!,
-              width: 1.25 + 1.35 * t,
+              width: 1.25 + 1.2 * t,
             ),
             boxShadow: [
+              if (t > 0.01)
+                BoxShadow(
+                  color: glow.withValues(alpha: 0.45 * t),
+                  blurRadius: 8 + 10 * t,
+                  spreadRadius: t,
+                ),
               BoxShadow(
-                color: glow.withValues(alpha: 0.55 * t),
-                blurRadius: 10 + 20 * t,
-                spreadRadius: 1.4 * t,
-              ),
-              BoxShadow(
-                color: palette.ring.withValues(alpha: 0.28 * (1 - t)),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.32),
-                blurRadius: 28,
-                offset: const Offset(0, 16),
+                color: Colors.black.withValues(alpha: 0.22),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
@@ -426,10 +403,9 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
             AnimatedBuilder(
               animation: _playTime,
               builder: (context, child) {
-                return Transform.translate(
-                  offset: Offset(_shakeOffset(_playTime.value), 0),
-                  child: child,
-                );
+                final dx = _shakeOffset(_playTime.value);
+                if (dx == 0) return child!;
+                return Transform.translate(offset: Offset(dx, 0), child: child);
               },
               child: Stack(
                 children: [
@@ -440,42 +416,7 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
                           left: BoardMotion.cellOrigin(row, col).dx,
                           top: BoardMotion.cellOrigin(row, col).dy,
                           child: RepaintBoundary(
-                            child: _ClockedTile(
-                              clock: _playTime,
-                              revealed: _game.cellAt(row, col)!.isRevealed,
-                              started: _started[_key(row, col)],
-                              delay: _delay[_key(row, col)] ?? Duration.zero,
-                              tile: (progress) => CellTile(
-                                key: ValueKey('cell-$row-$col'),
-                                row: row,
-                                col: col,
-                                palette: palette,
-                                openProgress: progress,
-                                pressed:
-                                    (_pressRow == row && _pressCol == col) ||
-                                        _preview.contains((row, col)),
-                                selected: false,
-                                flagged: _game.cellAt(row, col)!.isFlagged,
-                                satisfied: _satisfied(_game.cellAt(row, col)!),
-                                inFog: fog && !_game.isInClearView(row, col),
-                                label: _label(row, col),
-                                mine: _game.cellAt(row, col)!.isMine &&
-                                    _game.cellAt(row, col)!.isRevealed,
-                                hitMine: (_game.lossReason == LossReason.mine ||
-                                        _game.lossReason ==
-                                            LossReason.wrongFlag) &&
-                                    _waveOrigin == (row, col),
-                                busted: _game.cellAt(row, col)!.isBusted,
-                                scouted: widget.scoutCells.contains((row, col)),
-                                onScoutFinished: () =>
-                                    widget.onScoutFinished?.call(row, col),
-                                onPointerDown: (event) =>
-                                    _pointerDown(row, col, event),
-                                onPointerMove: _pointerMove,
-                                onPointerUp: (_) => _pointerUp(row, col),
-                                onPointerCancel: (_) => _pointerCancel(),
-                              ),
-                            ),
+                            child: _buildCell(row, col, palette, fog, satisfied),
                           ),
                         ),
                 ],
@@ -489,10 +430,45 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
     );
   }
 
-  String? _label(int row, int col) {
+  Widget _buildCell(
+    int row,
+    int col,
+    BoardPalette palette,
+    bool fog,
+    Set<(int, int)> satisfied,
+  ) {
     final cell = _game.cellAt(row, col)!;
+    final lost = _game.lossReason == LossReason.mine ||
+        _game.lossReason == LossReason.wrongFlag;
+    return CellTile(
+      key: ValueKey('cell-$row-$col'),
+      row: row,
+      col: col,
+      palette: palette,
+      // Dalga/Opacity yok: tek karede aç — flood kasmasının asıl nedeni buydu.
+      openProgress: cell.isRevealed ? 1 : 0,
+      pressed: (_pressRow == row && _pressCol == col) ||
+          _preview.contains((row, col)),
+      selected: false,
+      flagged: cell.isFlagged,
+      satisfied: satisfied.contains((row, col)),
+      inFog: fog && !_game.isInClearView(row, col),
+      label: _label(cell),
+      mine: cell.isMine && cell.isRevealed,
+      hitMine: lost && _waveOrigin == (row, col),
+      busted: cell.isBusted,
+      scouted: widget.scoutCells.contains((row, col)),
+      onScoutFinished: () => widget.onScoutFinished?.call(row, col),
+      onPointerDown: (event) => _pointerDown(row, col, event),
+      onPointerMove: _pointerMove,
+      onPointerUp: (_) => _pointerUp(row, col),
+      onPointerCancel: (_) => _pointerCancel(),
+    );
+  }
+
+  String? _label(CellModel cell) {
     if (!cell.isRevealed || cell.isMine) return null;
-    final label = _game.revealedLabel(row, col);
+    final label = _game.revealedLabel(cell.row, cell.col);
     if (label == null || label.isEmpty) return null;
     return label;
   }
@@ -505,74 +481,4 @@ class MineBoardState extends State<MineBoard> with TickerProviderStateMixin {
     final t = 1 - left / total;
     return math.sin(t * math.pi * 6) * (1 - t) * 6;
   }
-
-  String _key(int row, int col) => '$row:$col';
-}
-
-class _ClockedTile extends StatefulWidget {
-  const _ClockedTile({
-    required this.clock,
-    required this.revealed,
-    required this.started,
-    required this.delay,
-    required this.tile,
-  });
-
-  final ValueNotifier<Duration> clock;
-  final bool revealed;
-  final Duration? started;
-  final Duration delay;
-  final Widget Function(double progress) tile;
-
-  @override
-  State<_ClockedTile> createState() => _ClockedTileState();
-}
-
-class _ClockedTileState extends State<_ClockedTile> {
-  double _progress = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _progress = _compute(widget.clock.value);
-    widget.clock.addListener(_onClock);
-  }
-
-  @override
-  void didUpdateWidget(_ClockedTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.clock != widget.clock) {
-      oldWidget.clock.removeListener(_onClock);
-      widget.clock.addListener(_onClock);
-    }
-    final next = _compute(widget.clock.value);
-    if (next != _progress) _progress = next;
-  }
-
-  @override
-  void dispose() {
-    widget.clock.removeListener(_onClock);
-    super.dispose();
-  }
-
-  void _onClock() {
-    final next = _compute(widget.clock.value);
-    if (next == _progress) return;
-    setState(() => _progress = next);
-  }
-
-  double _compute(Duration now) {
-    if (!widget.revealed) return 0;
-    final started = widget.started;
-    if (started == null) return 1;
-    final elapsed = now - started - widget.delay;
-    if (elapsed <= Duration.zero) return 0;
-    final t =
-        elapsed.inMicroseconds / BoardMotion.revealDuration.inMicroseconds;
-    if (t >= 1) return 1;
-    return t;
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.tile(_progress);
 }

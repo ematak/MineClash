@@ -6,10 +6,10 @@ import 'package:mineclash/mineclash.dart';
 import 'campaign_progress.dart';
 import 'district_art.dart';
 import 'game_screen.dart';
-import 'home_silhouette.dart';
+import 'player_profile.dart';
 import 'shop_screen.dart';
 
-/// Kıvrımlı şehir yolu. Aktif ilçe nabız atar ve açılışta ortaya kayar.
+/// Saga tarzı bölüm yolu. Aktif ilçe nabız atar ve açılışta ortaya kayar.
 class CampaignMapScreen extends StatefulWidget {
   const CampaignMapScreen({
     super.key,
@@ -17,12 +17,14 @@ class CampaignMapScreen extends StatefulWidget {
     this.onToggleTheme,
     this.cities = const SampleCityRepository(),
     this.embedded = false,
+    this.profile,
   });
 
   final CampaignProgress progress;
   final VoidCallback? onToggleTheme;
   final bool embedded;
   final CityRegionRepository cities;
+  final PlayerProfile? profile;
 
   @override
   State<CampaignMapScreen> createState() => _CampaignMapScreenState();
@@ -33,7 +35,7 @@ class _CampaignMapScreenState extends State<CampaignMapScreen>
   final ScrollController _scroll = ScrollController();
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 1100),
   )..repeat(reverse: true);
   var _anchored = false;
   Color _wash = const Color(0xFF1E6F8C);
@@ -145,6 +147,13 @@ class _CampaignMapScreenState extends State<CampaignMapScreen>
     setState(() => _wash = next);
   }
 
+  void _onCleared(int level, int stars, {Duration clearTime = Duration.zero}) {
+    widget.progress.recordWin(level, stars, clearTime: clearTime);
+    if (stars > 0 && clearTime > Duration.zero) {
+      widget.profile?.recordClearTime(level, clearTime);
+    }
+  }
+
   Future<void> _open(_MapPin pin) async {
     if (!pin.node.isUnlocked) return;
     await Navigator.of(context).push(
@@ -154,8 +163,9 @@ class _CampaignMapScreenState extends State<CampaignMapScreen>
           title: pin.node.districtName,
           caption: '${pin.region.cityName} · ${pin.node.landmarkHint}',
           onToggleTheme: widget.onToggleTheme,
-          onCleared: widget.progress.recordWin,
+          onCleared: _onCleared,
           progress: widget.progress,
+          profile: widget.profile,
         ),
       ),
     );
@@ -166,117 +176,166 @@ class _CampaignMapScreenState extends State<CampaignMapScreen>
     return ListenableBuilder(
       listenable: widget.progress,
       builder: (context, _) {
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 420),
-          color: Color.lerp(const Color(0xFF0E141B), _wash, 0.42),
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            body: SafeArea(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 20, 4),
-                    child: Row(
-                      children: [
-                        if (!widget.embedded)
-                          Material(
-                            color: const Color(0x6610141B),
-                            shape: const CircleBorder(),
-                            child: IconButton(
-                              onPressed: () => Navigator.of(context).maybePop(),
-                              icon: const Icon(
-                                Icons.arrow_back_rounded,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        if (!widget.embedded) const SizedBox(width: 4),
-                        const Expanded(
-                          child: Text(
-                            'Bölüm haritası',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                        ),
-                        _GoldChip(
-                          gold: widget.progress.gold,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (context) => ShopScreen(
-                                  progress: widget.progress,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
+        final width = MediaQuery.sizeOf(context).width;
+        final cache = (width * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(360, 720)
+            .toInt();
+        return Scaffold(
+          backgroundColor: const Color(0xFF0B1A24),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/home/stage.jpg',
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                cacheWidth: cache,
+                filterQuality: FilterQuality.low,
+                gaplessPlayback: true,
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      const Color(0xCC071018),
+                      Color.lerp(const Color(0x990B1A24), _wash, 0.28)!,
+                      const Color(0xCC071018),
+                    ],
                   ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final regions = _regions();
-                        final pins = _pins(constraints.maxWidth, regions);
-                        final active = _activeLevel(pins);
-                        final height = pins.isEmpty
-                            ? 0.0
-                            : pins.last.center.dy + _bottom + 64;
-                        return SingleChildScrollView(
-                          key: const ValueKey('campaign-map-scroll'),
-                          controller: _scroll,
-                          child: SizedBox(
-                            width: constraints.maxWidth,
-                            height: height,
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: CustomPaint(
-                                    painter: _RoutePainter(
-                                      pins.map((pin) => pin.center).toList(),
-                                    ),
-                                  ),
+                ),
+              ),
+              SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+                      child: Row(
+                        children: [
+                          if (!widget.embedded)
+                            Material(
+                              color: const Color(0x8810141B),
+                              shape: const CircleBorder(),
+                              child: IconButton(
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: Colors.white,
                                 ),
-                                for (final pin in pins) ...[
-                                  if (pin.opensRegion)
-                                    Positioned(
-                                      left: 16,
-                                      right: 16,
-                                      top: pin.center.dy - 112,
-                                      height: 72,
-                                      child: _CityPlate(region: pin.region),
-                                    ),
-                                  Positioned(
-                                    left: pin.center.dx - 66,
-                                    top: pin.center.dy -
-                                        (pin.node.isBoss ? 40 : 32),
-                                    width: 132,
-                                    child: _DistrictNode(
-                                      pin: pin,
-                                      active: pin.node.levelNumber == active,
-                                      pulse: _pulse,
-                                      onTap: () => _open(pin),
-                                    ),
+                              ),
+                            ),
+                          if (!widget.embedded) const SizedBox(width: 4),
+                          const Expanded(
+                            child: Text(
+                              'Bölümler',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                                shadows: [
+                                  Shadow(
+                                    color: Color(0x88000000),
+                                    blurRadius: 6,
                                   ),
                                 ],
-                              ],
+                              ),
                             ),
                           ),
-                        );
-                      },
+                          _StarChip(stars: _totalStars()),
+                          const SizedBox(width: 8),
+                          _GoldChip(
+                            gold: widget.progress.gold,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (context) => ShopScreen(
+                                    progress: widget.progress,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final regions = _regions();
+                          final pins = _pins(constraints.maxWidth, regions);
+                          final active = _activeLevel(pins);
+                          final height = pins.isEmpty
+                              ? 0.0
+                              : pins.last.center.dy + _bottom + 64;
+                          return SingleChildScrollView(
+                            key: const ValueKey('campaign-map-scroll'),
+                            controller: _scroll,
+                            child: SizedBox(
+                              width: constraints.maxWidth,
+                              height: height,
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: RepaintBoundary(
+                                      child: CustomPaint(
+                                        painter: _RoutePainter(
+                                          pins
+                                              .map((pin) => pin.center)
+                                              .toList(),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  for (final pin in pins) ...[
+                                    if (pin.opensRegion)
+                                      Positioned(
+                                        left: 16,
+                                        right: 16,
+                                        top: pin.center.dy - 112,
+                                        height: 72,
+                                        child: _CityPlate(region: pin.region),
+                                      ),
+                                    Positioned(
+                                      left: pin.center.dx - 66,
+                                      top: pin.center.dy -
+                                          (pin.node.isBoss ? 40 : 32),
+                                      width: 132,
+                                      child: _DistrictNode(
+                                        pin: pin,
+                                        active:
+                                            pin.node.levelNumber == active,
+                                        pulse: _pulse,
+                                        onTap: () => _open(pin),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         );
       },
     );
+  }
+
+  int _totalStars() {
+    var total = 0;
+    for (var level = 1; level <= widget.progress.levelCount; level++) {
+      total += widget.progress.starsFor(level);
+    }
+    return total;
   }
 }
 
@@ -315,13 +374,25 @@ class _DistrictNode extends StatelessWidget {
     final size = boss ? 80.0 : 64.0;
     final done = node.starsEarned > 0;
     final locked = !node.isUnlocked;
-    final accent = done
-        ? const Color(0xFFE2B15A)
-        : boss
-            ? const Color(0xFFB23A48)
-            : medium
-                ? const Color(0xFFE2B15A)
-                : _hex(pin.region.themeColorHex);
+    final fill = locked
+        ? const [Color(0xFF6B7380), Color(0xFF3E4550)]
+        : active
+            ? const [Color(0xFF7CFF8A), Color(0xFF1E8A4A)]
+            : done
+                ? const [Color(0xFF7EC8FF), Color(0xFF1E5F9C)]
+                : boss
+                    ? const [Color(0xFFFF8A7A), Color(0xFFB23A48)]
+                    : medium
+                        ? const [Color(0xFFFFE082), Color(0xFFC48A1A)]
+                        : [
+                            Color.lerp(
+                              const Color(0xFF7EC8FF),
+                              _hex(pin.region.themeColorHex),
+                              0.35,
+                            )!,
+                            const Color(0xFF16324A),
+                          ];
+
     final disc = Container(
       key: ValueKey('campaign-disc-${node.levelNumber}'),
       width: size,
@@ -330,26 +401,59 @@ class _DistrictNode extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: RadialGradient(
+          center: const Alignment(-0.25, -0.35),
+          radius: 0.95,
           colors: [
-            Color.lerp(const Color(0xFF24313B), accent, 0.45)!,
-            const Color(0xFF10161C),
+            Color.lerp(Colors.white, fill.first, 0.35)!,
+            fill.first,
+            fill.last,
           ],
+          stops: const [0, 0.45, 1],
         ),
-        border: Border.all(color: accent, width: done ? 3 : 2.2),
+        border: Border.all(
+          color: locked
+              ? const Color(0xFF9AA3AD)
+              : const Color(0xFFE8EEF5),
+          width: 3.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (locked ? Colors.black : fill.last).withValues(alpha: 0.45),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Stack(
         alignment: Alignment.center,
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(boss ? 14 : 12),
             child: DistrictMark(
               key: ValueKey('district-art-${node.levelNumber}'),
               district: node.districtName,
-              color:
-                  locked ? Colors.white.withValues(alpha: 0.45) : Colors.white,
+              color: locked
+                  ? Colors.white.withValues(alpha: 0.35)
+                  : Colors.white,
             ),
           ),
-          if (locked) const Icon(Icons.lock, color: Colors.white, size: 16),
+          if (locked)
+            const Icon(Icons.lock_rounded, color: Colors.white, size: 22),
+          if (!locked)
+            Positioned(
+              bottom: boss ? 8 : 6,
+              child: Text(
+                '${node.levelNumber}',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.95),
+                  fontSize: boss ? 13 : 11,
+                  fontWeight: FontWeight.w900,
+                  shadows: const [
+                    Shadow(color: Color(0xAA000000), blurRadius: 3),
+                  ],
+                ),
+              ),
+            ),
           if (boss && !locked)
             const Align(
               alignment: Alignment.topRight,
@@ -357,7 +461,7 @@ class _DistrictNode extends StatelessWidget {
                 padding: EdgeInsets.all(6),
                 child: Icon(
                   Icons.workspace_premium,
-                  color: Color(0xFFE2B15A),
+                  color: Color(0xFFFFE082),
                   size: 14,
                 ),
               ),
@@ -367,15 +471,30 @@ class _DistrictNode extends StatelessWidget {
     );
 
     return Opacity(
-      opacity: locked ? 0.55 : 1,
+      opacity: locked ? 0.78 : 1,
       child: GestureDetector(
         key: ValueKey('campaign-node-${node.levelNumber}'),
         onTap: locked ? null : onTap,
         child: Column(
           children: [
+            if (done)
+              Text(
+                '★' * node.starsEarned,
+                key: ValueKey('campaign-stars-${node.levelNumber}'),
+                style: const TextStyle(
+                  color: Color(0xFFFFD54F),
+                  fontSize: 13,
+                  height: 1,
+                  shadows: [
+                    Shadow(color: Color(0x88000000), blurRadius: 3),
+                  ],
+                ),
+              )
+            else
+              const SizedBox(height: 13),
             SizedBox(
-              width: size + 16,
-              height: size + 16,
+              width: size + 18,
+              height: size + 18,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -385,40 +504,39 @@ class _DistrictNode extends StatelessWidget {
                       animation: pulse,
                       builder: (context, child) {
                         return Transform.scale(
-                          scale: 1 + pulse.value * 0.1,
+                          scale: 1 + pulse.value * 0.08,
                           child: child,
                         );
                       },
                       child: Container(
-                        width: size + 14,
-                        height: size + 14,
+                        width: size + 16,
+                        height: size + 16,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: accent.withValues(alpha: 0.85),
-                            width: 2,
+                            color: const Color(0xCC7CFF8A),
+                            width: 2.4,
                           ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x667CFF8A),
+                              blurRadius: 12,
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   disc,
-                  if (locked)
-                    Container(
-                      width: size,
-                      height: size,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0x99070B10),
-                      ),
-                    ),
                   if (active)
                     const Positioned(
                       top: 0,
-                      child: CircleAvatar(
-                        radius: 9,
-                        backgroundColor: Colors.white,
-                        child: Icon(Icons.person,
-                            size: 12, color: Color(0xFF172029)),
+                      child: Icon(
+                        Icons.location_on_rounded,
+                        color: Color(0xFF2F80ED),
+                        size: 22,
+                        shadows: [
+                          Shadow(color: Color(0x88000000), blurRadius: 4),
+                        ],
                       ),
                     ),
                 ],
@@ -430,7 +548,10 @@ class _DistrictNode extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
+                shadows: [
+                  Shadow(color: Color(0xAA000000), blurRadius: 4),
+                ],
               ),
             ),
             if (boss || medium)
@@ -441,14 +562,8 @@ class _DistrictNode extends StatelessWidget {
                   color:
                       boss ? const Color(0xFFFF8A7A) : const Color(0xFFE2B15A),
                   fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
-              ),
-            if (done)
-              Text(
-                '★' * node.starsEarned,
-                key: ValueKey('campaign-stars-${node.levelNumber}'),
-                style: const TextStyle(color: Color(0xFFE2B15A), fontSize: 12),
               ),
           ],
         ),
@@ -472,28 +587,32 @@ class _RoutePainter extends CustomPainter {
       final midY = (previous.dy + current.dy) / 2;
       path.cubicTo(previous.dx, midY, current.dx, midY, current.dx, current.dy);
     }
+
+    // Blur yerine katmanlı stroke: kaydırırken donmayı önler.
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 10
+        ..strokeWidth = 18
         ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: 0.08),
+        ..color = const Color(0x44E2B15A),
     );
-    final metric = path.computeMetrics();
-    final dash = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.72);
-    for (final piece in metric) {
-      var distance = 0.0;
-      while (distance < piece.length) {
-        final end = math.min(distance + 12, piece.length);
-        canvas.drawPath(piece.extractPath(distance, end), dash);
-        distance += 20;
-      }
-    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFFD54F),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFFFFF3C4),
+    );
   }
 
   @override
@@ -510,45 +629,69 @@ class _CityPlate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = _hex(region.themeColorHex);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              accent.withValues(alpha: 0.28),
-              Colors.white.withValues(alpha: 0.06),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: accent.withValues(alpha: 0.85)),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              width: 150,
-              child: CitySilhouette(cityName: region.cityName, color: accent),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  region.cityName,
-                  key: ValueKey('campaign-city-${region.cityName}'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xCC0B1A24),
+            accent.withValues(alpha: 0.35),
           ],
         ),
+        border: Border.all(color: const Color(0xAAE2B15A), width: 1.4),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Text(
+          region.cityName,
+          key: ValueKey('campaign-city-${region.cityName}'),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.6,
+            shadows: [
+              Shadow(color: Color(0xAA000000), blurRadius: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StarChip extends StatelessWidget {
+  const _StarChip({required this.stars});
+
+  final int stars;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0x990B1624),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x66E2B15A)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.star_rounded, color: Color(0xFFFFD54F), size: 18),
+          const SizedBox(width: 4),
+          Text(
+            '$stars',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -563,7 +706,7 @@ class _GoldChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.1),
+      color: const Color(0x990B1624),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: const ValueKey('map-shop'),

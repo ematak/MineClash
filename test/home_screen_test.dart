@@ -36,10 +36,11 @@ void main() {
   testWidgets('açılış kadıköy kartını ve yıldızları gösterir', (tester) async {
     await pumpHome(tester, CampaignProgress());
 
-    expect(find.text('Kaşif'), findsOneWidget);
-    expect(find.text('İstanbul'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-profile')), findsOneWidget);
+    expect(find.text('İSTANBUL'), findsOneWidget);
     expect(find.text('Kadıköy'), findsOneWidget);
-    expect(find.text('OYNA · Bölüm 1'), findsOneWidget);
+    expect(find.text('BÖLÜM 1'), findsOneWidget);
+    expect(find.text('OYNA'), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('home-stars'))).data,
       '0',
@@ -53,7 +54,18 @@ void main() {
     expect(find.text('Ana sayfa'), findsOneWidget);
     expect(find.text('Bölümler'), findsOneWidget);
     expect(find.text('Ayarlar'), findsOneWidget);
-    expect(find.text('Günlük'), findsNothing);
+    expect(find.byKey(const ValueKey('home-daily')), findsOneWidget);
+    expect(find.textContaining('Günlük'), findsOneWidget);
+  });
+
+  testWidgets('günlük kapısından hub açılır', (tester) async {
+    await pumpHome(tester, CampaignProgress());
+
+    await tester.tap(find.byKey(const ValueKey('home-daily')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Günlük giriş hediyesi'), findsOneWidget);
+    expect(find.byKey(const ValueKey('daily-hub-play')), findsOneWidget);
   });
 
   testWidgets('kazanılan yıldızdan sonra moda kartı açılır', (tester) async {
@@ -62,7 +74,8 @@ void main() {
     await pumpHome(tester, progress);
 
     expect(find.text('Moda'), findsOneWidget);
-    expect(find.text('OYNA · Bölüm 2'), findsOneWidget);
+    expect(find.text('BÖLÜM 2'), findsOneWidget);
+    expect(find.text('OYNA'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const ValueKey('home-stars'))).data,
         '2');
   });

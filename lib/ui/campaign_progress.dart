@@ -72,7 +72,12 @@ class CampaignProgress extends ChangeNotifier {
 
   bool isCurrent(int level) => level == unlockedLevel;
 
-  Future<void> recordWin(int level, int stars) async {
+  Future<void> recordWin(
+    int level,
+    int stars, {
+    Duration clearTime = Duration.zero,
+  }) async {
+    // clearTime profil sıralamasında kullanılır; yıldız kaydı buradadır.
     if (level < 1 || level > levelCount || stars <= 0) return;
     final firstClear = starsFor(level) == 0;
     final best = stars > starsFor(level) ? stars : starsFor(level);

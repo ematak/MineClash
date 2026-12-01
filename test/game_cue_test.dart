@@ -57,7 +57,7 @@ void main() {
       MaterialApp(
         home: GameScreen(
           controller: _ready(rows: 3, cols: 3, mines: {(0, 0)}),
-          onCleared: (_, __) {},
+          onCleared: (_, __, {clearTime = Duration.zero}) {},
         ),
       ),
     );

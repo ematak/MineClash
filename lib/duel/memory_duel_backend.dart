@@ -11,6 +11,8 @@ class MemoryDuelHub {
   final Map<String, List<DuelChatMessage>> chats = {};
   final Map<String, Set<String>> rematch = {};
   final Map<String, List<void Function(DuelSnapshot)>> listeners = {};
+  /// Hemen Oyna sırası: dolu olmayan hızlı oda kodu.
+  String? quickCode;
 
   DuelSnapshot? snapshot(String code) {
     final setup = rooms[code];
@@ -66,6 +68,27 @@ class MemoryDuelBackend implements DuelBackend {
   }
 
   @override
+  Future<DuelSetup> quickMatch() async {
+    final me = await ensurePlayer();
+    final waiting = hub.quickCode;
+    if (waiting != null) {
+      final open = hub.rooms[waiting];
+      if (open != null && open.guestId == null && open.hostId != me) {
+        hub.quickCode = null;
+        return joinRoom(waiting);
+      }
+      if (open == null || open.guestId != null) {
+        hub.quickCode = null;
+      } else if (open.hostId == me) {
+        return open;
+      }
+    }
+    final setup = await createRoom();
+    hub.quickCode = setup.code;
+    return setup;
+  }
+
+  @override
   Future<DuelSetup> joinRoom(String rawCode) async {
     final guestId = await ensurePlayer();
     final code = normalizeDuelCode(rawCode);
@@ -76,6 +99,7 @@ class MemoryDuelBackend implements DuelBackend {
     if (setup.guestId != null) throw DuelException('Oda dolu.');
     final next = setup.copyWith(guestId: guestId);
     hub.rooms[code] = next;
+    if (hub.quickCode == code) hub.quickCode = null;
     hub.emit(code);
     return next;
   }
