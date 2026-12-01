@@ -1,6 +1,6 @@
 name: mineclash
 description: MineClash çekirdek oyun motoru ve animasyonlu oyun tahtası.
-version: 0.1.2+3
+version: 0.1.3+4
 publish_to: none
 
 environment:

@@ -21,6 +21,15 @@ class AdMobAdsService implements AdsService {
     if (_warming) return;
     _warming = true;
     try {
+      // 13 yaş altı hedef kitle (Families Policy): çocuk yönelimli + G dereceli reklam.
+      await MobileAds.instance.updateRequestConfiguration(
+        RequestConfiguration(
+          tagForChildDirectedTreatment:
+              TagForChildDirectedTreatment.yes,
+          tagForUnderAgeOfConsent: TagForUnderAgeOfConsent.yes,
+          maxAdContentRating: MaxAdContentRating.g,
+        ),
+      );
       await MobileAds.instance.initialize();
       await _loadRewarded();
     } catch (error, stack) {

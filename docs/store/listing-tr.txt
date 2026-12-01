@@ -20,5 +20,5 @@ Kategori: Oyun > Bulmaca
 https://cdn.jsdelivr.net/gh/ematak/MineClash@main/docs/privacy.html
 (veya https://ematak.github.io/MineClash/privacy.html)
 
-Paket adı: com.mineclash.mineclash
+Paket adı: com.afasoft.mineclash
 AAB: Desktop\MineClash-0.1.2.aab

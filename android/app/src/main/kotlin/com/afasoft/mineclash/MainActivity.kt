@@ -1,4 +1,4 @@
-package com.example.mineclash
+﻿package com.afasoft.mineclash
 
 import io.flutter.embedding.android.FlutterActivity
 

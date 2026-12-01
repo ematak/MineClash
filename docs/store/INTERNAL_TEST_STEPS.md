@@ -13,7 +13,7 @@ Otomasyon Play Console’da **Google şifre ekranında** durdu. Giriş sizde.
 | Feature graphic | `docs/store/feature-graphic.png` |
 | Ekran görüntüleri | `docs/store/phone-1-home.png`, `phone-2.png` |
 
-Paket: `com.mineclash.mineclash` · Sürüm `0.1.2` (3)
+Paket: `com.afasoft.mineclash` · Sürüm `0.1.2` (3)
 
 ## Adımlar
 

@@ -29,12 +29,12 @@ Play Console’a yapıştırın (çalışan URL):
 - `build/app/outputs/bundle/release/app-release.aab`
 - Masaüstü kopyası: `MineClash-0.1.2.aab`
 - Sürüm: `0.1.2` (versionCode `3`)
-- Paket: `com.mineclash.mineclash`
+- Paket: `com.afasoft.mineclash`
 
 ## Dahili test checklist
 
 1. [Play Console](https://play.google.com/console) → Create app → MineClash (Game, Free)
-2. Package: `com.mineclash.mineclash`
+2. Package: `com.afasoft.mineclash`
 3. Declarations: ads = yes
 4. Content rating questionnaire
 5. Data safety (Advertising ID / device IDs via AdMob; local progress not collected by us)
